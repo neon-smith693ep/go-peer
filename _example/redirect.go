@@ -36,7 +36,7 @@ func main() {
 	client2.Connect(NODE2_ADDRESS, handleFunc)
 
 	for i := 0; i < 10; i++ {
-		res, err := client1.Send(node2.Public(), &gp.Package{
+		res, err := client1.Send(node2.Public(), nil, &gp.Package{
 			Head: gp.HeadPackage{
 				Title: TITLE_MESSAGE,
 			},
