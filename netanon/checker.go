@@ -32,7 +32,9 @@ type sCheckerInfo struct {
 
 func newChecker(node INode) iChecker {
 	return &sChecker{
-		fNode: node,
+		fNode:    node,
+		fChannel: make(chan struct{}),
+		fMapping: make(map[string]iCheckerInfo),
 	}
 }
 
@@ -128,12 +130,10 @@ func (checkerInfo *sCheckerInfo) Online() bool {
 }
 
 func (checker *sChecker) start() {
-	go func(checker *sChecker) {
-		node := checker.fNode.(*sNode)
-		sett := node.fClient.Settings()
+	node := checker.fNode.(*sNode)
+	sett := node.fClient.Settings()
 
-		timePing := sett.Get(settings.CTimePing)
-		timeWait := sett.Get(settings.CTimeWait)
+	go func(checker *sChecker, node *sNode, sett settings.ISettings) {
 		maskPing := sett.Get(settings.CMaskPing)
 		maskPingBytes := encoding.Uint64ToBytes(maskPing)
 
@@ -146,10 +146,10 @@ func (checker *sChecker) start() {
 					defer wg.Done()
 					resp, err := node.doRequest(
 						recv.fPubKey,
-						payload.NewPayload(maskPing, maskPingBytes),
+						payload.NewPayload(maskPing, []byte{}),
 						node.fRouterF,
 						0, // retry number
-						timeWait,
+						sett.Get(settings.CTimeWait),
 					)
 					if err != nil || !bytes.Equal(resp, maskPingBytes) {
 						recv.fOnline = false
@@ -162,15 +162,15 @@ func (checker *sChecker) start() {
 			select {
 			case <-checker.fChannel:
 				return
-			case <-time.After(time.Second * time.Duration(timePing)):
+			case <-time.After(time.Second * time.Duration(
+				sett.Get(settings.CTimePing),
+			)):
 				continue
 			}
 		}
-	}(checker)
+	}(checker, node, sett)
 }
 
 func (checker *sChecker) stop() {
-	checker.fMutex.Unlock()
 	checker.fChannel <- struct{}{}
-	checker.fMutex.Lock()
 }

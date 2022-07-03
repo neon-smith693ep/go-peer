@@ -50,20 +50,16 @@ func (onl *sOnline) Status() bool {
 }
 
 func (onl *sOnline) start() {
-	go func(node INode) {
-		maskPing := node.Client().Settings().Get(settings.CMaskPing)
-		node.Handle(
-			maskPing,
-			func(node INode, sender asymmetric.IPubKey, pl payload.IPayload) []byte {
-				return encoding.Uint64ToBytes(maskPing)
-			},
-		)
-	}(onl.fNode)
+	maskPing := onl.fNode.Client().Settings().Get(settings.CMaskPing)
+	onl.fNode.Handle(
+		settings.MustBeUint32(maskPing),
+		func(node INode, sender asymmetric.IPubKey, pl payload.IPayload) []byte {
+			return encoding.Uint64ToBytes(maskPing)
+		},
+	)
 }
 
 func (onl *sOnline) stop() {
-	go func(node INode) {
-		maskPing := node.Client().Settings().Get(settings.CMaskPing)
-		node.Handle(maskPing, nil)
-	}(onl.fNode)
+	maskPing := onl.fNode.Client().Settings().Get(settings.CMaskPing)
+	onl.fNode.Handle(settings.MustBeUint32(maskPing), nil)
 }
