@@ -1,4 +1,4 @@
-package netanon
+package anonymity
 
 import (
 	"fmt"
@@ -9,14 +9,14 @@ import (
 
 	"github.com/number571/go-peer/client"
 	"github.com/number571/go-peer/crypto/asymmetric"
-	"github.com/number571/go-peer/database"
 	"github.com/number571/go-peer/friends"
 	"github.com/number571/go-peer/network"
 	"github.com/number571/go-peer/payload"
 	"github.com/number571/go-peer/queue"
-	"github.com/number571/go-peer/testutils"
+	"github.com/number571/go-peer/storage/database"
+	"github.com/number571/go-peer/utils/testutils"
 
-	payload_adapter "github.com/number571/go-peer/netanon/adapters/payload"
+	payload_adapter "github.com/number571/go-peer/network/anonymity/adapters/payload"
 )
 
 const (
@@ -27,7 +27,10 @@ const (
 )
 
 func TestComplex(t *testing.T) {
-	nodes := testNewNodes(tcWait)
+	nodes := testNewNodes(t, tcWait)
+	if nodes[0] == nil {
+		return
+	}
 	defer testFreeNodes(nodes[:])
 
 	wg := sync.WaitGroup{}
@@ -60,7 +63,10 @@ func TestComplex(t *testing.T) {
 
 func TestF2FWithoutFriends(t *testing.T) {
 	// 5 seconds for wait
-	nodes := testNewNodes(2 * time.Second)
+	nodes := testNewNodes(t, 2*time.Second)
+	if nodes[0] == nil {
+		return
+	}
 	defer testFreeNodes(nodes[:])
 
 	nodes[0].F2F().Remove(nodes[1].Queue().Client().PubKey())
@@ -83,10 +89,14 @@ func TestF2FWithoutFriends(t *testing.T) {
 // nodes[0], nodes[1] = clients
 // nodes[2], nodes[3], nodes[4] = routes
 // (nodes[0]) -> nodes[2] -> nodes[3] -> nodes[4] -> (nodes[1])
-func testNewNodes(timeWait time.Duration) [5]INode {
+func testNewNodes(t *testing.T, timeWait time.Duration) [5]INode {
 	nodes := [5]INode{}
 	for i := 0; i < 5; i++ {
 		nodes[i] = testNewNode(i, timeWait)
+		if nodes[i] == nil {
+			t.Errorf("node (%d) is not running", i)
+			return nodes
+		}
 	}
 
 	nodes[0].F2F().Append(nodes[1].Queue().Client().PubKey())
@@ -130,7 +140,7 @@ func testNewNodes(timeWait time.Duration) [5]INode {
 }
 
 func testNewNode(i int, timeWait time.Duration) INode {
-	return NewNode(
+	node := NewNode(
 		NewSettings(&SSettings{
 			FTimeWait: timeWait,
 		}),
@@ -167,6 +177,10 @@ func testNewNode(i int, timeWait time.Duration) INode {
 		),
 		friends.NewF2F(),
 	)
+	if err := node.Run(); err != nil {
+		return nil
+	}
+	return node
 }
 
 func testFreeNodes(nodes []INode) {

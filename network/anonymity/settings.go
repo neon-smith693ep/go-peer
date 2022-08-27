@@ -1,4 +1,4 @@
-package netanon
+package anonymity
 
 import "time"
 

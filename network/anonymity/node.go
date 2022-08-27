@@ -1,4 +1,4 @@
-package netanon
+package anonymity
 
 import (
 	"errors"
@@ -11,16 +11,16 @@ import (
 	"github.com/number571/go-peer/crypto/hashing"
 	"github.com/number571/go-peer/crypto/puzzle"
 	"github.com/number571/go-peer/crypto/random"
-	"github.com/number571/go-peer/database"
 	"github.com/number571/go-peer/friends"
 	"github.com/number571/go-peer/message"
 	"github.com/number571/go-peer/network"
 	"github.com/number571/go-peer/payload"
 	"github.com/number571/go-peer/queue"
 	"github.com/number571/go-peer/settings"
+	"github.com/number571/go-peer/storage/database"
 	"github.com/number571/go-peer/utils"
 
-	payload_adapter "github.com/number571/go-peer/netanon/adapters/payload"
+	payload_adapter "github.com/number571/go-peer/network/anonymity/adapters/payload"
 )
 
 var (
@@ -45,7 +45,7 @@ func NewNode(
 	queue queue.IQueue,
 	f2f friends.IF2F,
 ) INode {
-	node := &sNode{
+	return &sNode{
 		fSettings:      sett,
 		fKeyValueDB:    kvDB,
 		fNetwork:       nnode,
@@ -54,9 +54,14 @@ func NewNode(
 		fHandleRoutes:  make(map[uint32]IHandlerF),
 		fHandleActions: make(map[uint32]chan []byte),
 	}
-	node.Queue().Start()
+}
+
+func (node *sNode) Run() error {
+	if err := node.Queue().Run(); err != nil {
+		return err
+	}
 	node.Network().Handle(settings.CMaskNetwork, node.handleWrapper())
-	return node
+	return nil
 }
 
 func (node *sNode) Close() error {
@@ -252,7 +257,7 @@ func (node *sNode) initialCheck(msg message.IMessage) message.IMessage {
 		return nil
 	}
 
-	if len(msg.Body().Hash()) != hashing.GSHA256Size {
+	if len(msg.Body().Hash()) != hashing.CSHA256Size {
 		return nil
 	}
 

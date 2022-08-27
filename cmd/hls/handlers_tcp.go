@@ -7,17 +7,12 @@ import (
 	"net/http"
 
 	hlsnet "github.com/number571/go-peer/cmd/hls/network"
-	hls_settings "github.com/number571/go-peer/cmd/hls/settings"
 	"github.com/number571/go-peer/crypto/asymmetric"
-	"github.com/number571/go-peer/netanon"
+	"github.com/number571/go-peer/network/anonymity"
 	"github.com/number571/go-peer/payload"
 )
 
-func routeHLS(
-	node netanon.INode,
-	_ asymmetric.IPubKey,
-	pld payload.IPayload,
-) []byte {
+func handleTCP(node anonymity.INode, _ asymmetric.IPubKey, pld payload.IPayload) []byte {
 	// load request from message's body
 	requestBytes := pld.Body()
 	request := hlsnet.LoadRequest(requestBytes)
@@ -26,25 +21,15 @@ func routeHLS(
 	}
 
 	// get service's address by name
-	info, ok := gConfig.GetService(request.Host())
+	address, ok := gConfig.GetService(request.Host())
 	if !ok {
 		return nil
-	}
-
-	// redirect bytes of request to another nodes
-	if info.IsRedirect() {
-		for _, recv := range gConfig.Friends() {
-			go node.Request(
-				recv,
-				payload.NewPayload(uint64(hls_settings.CHeaderHLS), requestBytes),
-			)
-		}
 	}
 
 	// generate new request to serivce
 	req, err := http.NewRequest(
 		request.Method(),
-		fmt.Sprintf("http://%s%s", info.Address(), request.Path()),
+		fmt.Sprintf("http://%s%s", address, request.Path()),
 		bytes.NewReader(request.Body()),
 	)
 	if err != nil {

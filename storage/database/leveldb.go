@@ -1,14 +1,21 @@
 package database
 
 import (
+	"bytes"
 	"fmt"
 	"sync"
 
 	"github.com/number571/go-peer/crypto/hashing"
+	"github.com/number571/go-peer/crypto/random"
 	"github.com/number571/go-peer/crypto/symmetric"
+	"github.com/number571/go-peer/settings"
 	"github.com/syndtr/goleveldb/leveldb"
 	"github.com/syndtr/goleveldb/leveldb/iterator"
 	"github.com/syndtr/goleveldb/leveldb/util"
+)
+
+const (
+	cSaltKey = settings.CGopeerPrefix + "salt"
 )
 
 var (
@@ -18,6 +25,7 @@ var (
 
 type sLevelDB struct {
 	fMutex    sync.Mutex
+	fSalt     []byte
 	fDB       *leveldb.DB
 	fSettings ISettings
 	fCipher   symmetric.ICipher
@@ -34,7 +42,20 @@ func NewLevelDB(sett ISettings) IKeyValueDB {
 	if err != nil {
 		return nil
 	}
+	salt, err := db.Get([]byte(cSaltKey), nil)
+	if err != nil {
+		salt = random.NewStdPRNG().Bytes(settings.CSizeSymmKey)
+		err := db.Put(
+			[]byte(cSaltKey),
+			salt,
+			nil,
+		)
+		if err != nil {
+			return nil
+		}
+	}
 	return &sLevelDB{
+		fSalt:     salt,
 		fDB:       db,
 		fSettings: sett,
 		fCipher:   symmetric.NewAESCipher(sett.GetCipherKey()),
@@ -138,8 +159,15 @@ func (iter *sLevelDBIterator) Close() {
 }
 
 func (db *sLevelDB) tryHash(key []byte) []byte {
-	if db.fSettings.GetHashing() {
-		return hashing.NewSHA256Hasher(key).Bytes()
+	if !db.fSettings.GetHashing() {
+		return key
 	}
-	return key
+	saltWithKey := bytes.Join(
+		[][]byte{
+			db.fSalt,
+			key,
+		},
+		[]byte{},
+	)
+	return hashing.NewSHA256Hasher(saltWithKey).Bytes()
 }
