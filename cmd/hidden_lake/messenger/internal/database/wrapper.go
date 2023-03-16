@@ -1,8 +1,9 @@
 package database
 
 import (
-	"fmt"
 	"sync"
+
+	"github.com/number571/go-peer/pkg/wrapper"
 )
 
 var (
@@ -10,41 +11,43 @@ var (
 )
 
 type sWrapperDB struct {
-	fMutex    sync.Mutex
-	fDatabase *IKeyValueDB
+	fMutex   sync.Mutex
+	fWrapper wrapper.IWrapper
 }
 
 func NewWrapperDB() IWrapperDB {
-	return &sWrapperDB{
-		fDatabase: new(IKeyValueDB),
-	}
+	return &sWrapperDB{fWrapper: wrapper.NewWrapper()}
 }
 
 func (w *sWrapperDB) Get() IKeyValueDB {
-	return (*w.fDatabase)
-}
-
-func (w *sWrapperDB) Update(db IKeyValueDB) error {
 	w.fMutex.Lock()
 	defer w.fMutex.Unlock()
 
-	if (*w.fDatabase) != nil {
-		return fmt.Errorf("failed: pointer already exist")
+	db, ok := w.fWrapper.Get().(IKeyValueDB)
+	if !ok {
+		return nil
 	}
 
-	(*w.fDatabase) = db
-	return nil
+	return db
+}
+
+func (w *sWrapperDB) Set(db IKeyValueDB) IWrapperDB {
+	w.fMutex.Lock()
+	defer w.fMutex.Unlock()
+
+	w.fWrapper.Set(db)
+	return w
 }
 
 func (w *sWrapperDB) Close() error {
 	w.fMutex.Lock()
 	defer w.fMutex.Unlock()
 
-	var err error
-	if (*w.fDatabase) != nil {
-		err = (*w.fDatabase).Close()
+	db, ok := w.fWrapper.Get().(IKeyValueDB)
+	if !ok {
+		return nil
 	}
 
-	(*w.fDatabase) = nil
-	return err
+	w.fWrapper.Set(nil)
+	return db.Close()
 }
