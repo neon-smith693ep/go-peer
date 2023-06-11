@@ -9,5 +9,5 @@ ENV PATH="${PATH}:/opt/go/bin"
 COPY ./ ./
 RUN go build -o hlt ./cmd/hidden_lake/traffic/cmd/hlt
 
-ENTRYPOINT ["./hlt"]
-CMD ["-path", "/mounted"]
+ENV SERVICE_PATH="/mounted"
+CMD ./hlt -path="${SERVICE_PATH}"
