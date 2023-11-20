@@ -19,7 +19,7 @@ var (
 
 type SConfigSettings struct {
 	FMessagesCapacity uint64 `json:"messages_capacity"`
-	FWorkSizeBits     uint64 `json:"work_size_bits"`
+	FWorkSizeBits     uint64 `json:"work_size_bits,omitempty"`
 }
 
 type SConfig struct {
