@@ -1,6 +1,6 @@
 settings:
   messages_capacity: 2048
-  pseudonym: 222Alice
+  pseudonym: Alice
   language: ENG
 address:
   interface: localhost:8080
