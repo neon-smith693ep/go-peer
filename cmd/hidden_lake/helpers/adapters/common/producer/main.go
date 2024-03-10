@@ -3,38 +3,32 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"strconv"
 
-	"github.com/number571/go-peer/cmd/hidden_lake/helpers/adapters/common"
 	"github.com/number571/go-peer/internal/api"
 )
 
 func main() {
-	if len(os.Args) != 3 {
-		panic("./sender [port-incoming] [port-service]")
+	if len(os.Args) != 4 {
+		panic("./producer [incoming-addr] [service-addr] [logger]")
 	}
 
-	portIncoming, err := strconv.Atoi(os.Args[1])
-	if err != nil {
-		panic(err)
-	}
+	incomingAddr := os.Args[1]
+	serviceAddr := os.Args[2]
+	logger := os.Args[3]
 
-	portService, err := strconv.Atoi(os.Args[2])
-	if err != nil {
-		panic(err)
-	}
-
-	http.HandleFunc("/traffic", trafficPage(portService))
-	_ = http.ListenAndServe(fmt.Sprintf(":%d", portIncoming), nil)
+	http.HandleFunc("/traffic", trafficPage(serviceAddr, logger == "true"))
+	_ = http.ListenAndServe(incomingAddr, nil)
 }
 
-func trafficPage(portService int) func(w http.ResponseWriter, r *http.Request) {
+func trafficPage(serviceAddr string, hasLog bool) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
+			printLog(hasLog, errors.New("r.Method != http.MethodPost"))
 			api.Response(w, http.StatusMethodNotAllowed, "failed: incorrect method")
 			return
 		}
@@ -42,30 +36,33 @@ func trafficPage(portService int) func(w http.ResponseWriter, r *http.Request) {
 		// get message from HLT
 		msgStringAsBytes, err := io.ReadAll(r.Body)
 		if err != nil {
+			printLog(hasLog, err)
 			api.Response(w, http.StatusConflict, "failed: read body")
 			return
 		}
 
-		ret, res := pushMessageToService(portService, msgStringAsBytes)
+		ret, res := pushMessageToService(serviceAddr, msgStringAsBytes, hasLog)
 		api.Response(w, ret, res)
 	}
 }
 
-func pushMessageToService(portService int, msgStringAsBytes []byte) (int, string) {
+func pushMessageToService(serviceAddr string, msgStringAsBytes []byte, hasLog bool) (int, string) {
 	// build request to service
 	req, err := http.NewRequestWithContext(
 		context.Background(),
 		http.MethodPost,
-		fmt.Sprintf("%s:%d/push", common.HostService, portService),
+		fmt.Sprintf("http://%s/push", serviceAddr),
 		bytes.NewBuffer(msgStringAsBytes),
 	)
 	if err != nil {
+		printLog(hasLog, err)
 		return http.StatusNotImplemented, "failed: build request"
 	}
 
 	// send request to service
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
+		printLog(hasLog, err)
 		return http.StatusBadRequest, "failed: bad request"
 	}
 	defer resp.Body.Close()
@@ -73,13 +70,22 @@ func pushMessageToService(portService int, msgStringAsBytes []byte) (int, string
 	// read response from service
 	res, err := io.ReadAll(resp.Body)
 	if err != nil {
+		printLog(hasLog, err)
 		return http.StatusBadGateway, "failed: read body from service"
 	}
 
 	// read body of response
 	if len(res) == 0 || res[0] == '!' {
+		printLog(hasLog, errors.New("len(res) == 0 || res[0] == '!'"))
 		return http.StatusForbidden, "failed: incorrect response from service"
 	}
 
 	return http.StatusOK, "success: push to service"
+}
+
+func printLog(hasLog bool, msg error) {
+	if !hasLog {
+		return
+	}
+	fmt.Println(msg)
 }

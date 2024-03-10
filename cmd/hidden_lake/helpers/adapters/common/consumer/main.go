@@ -9,7 +9,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/number571/go-peer/cmd/hidden_lake/helpers/adapters/common"
 	net_message "github.com/number571/go-peer/pkg/network/message"
 	"github.com/number571/go-peer/pkg/storage"
 	"github.com/number571/go-peer/pkg/storage/database"
@@ -23,8 +22,8 @@ const (
 )
 
 const (
-	databasePath = "common_recv.db"
-	dataCountKey = "count_recv"
+	databasePath = "common_consumer.db"
+	dataCountKey = "count_consumer"
 )
 
 func initDB() database.IKVDatabase {
@@ -51,39 +50,28 @@ func main() {
 	defer db.Close()
 
 	if len(os.Args) != 4 {
-		panic("./receiver [service-port] [hls-port] [logger]")
+		panic("./consumer [service-addr] [hlt-addr] [logger]")
 	}
 
-	portService, err := strconv.Atoi(os.Args[1])
-	if err != nil {
-		panic(err)
-	}
+	serviceAddr := os.Args[1]
+	hltAddr := os.Args[2]
+	logger := os.Args[3]
 
-	portHLT, err := strconv.Atoi(os.Args[2])
-	if err != nil {
-		panic(err)
-	}
-
-	logger, err := strconv.Atoi(os.Args[3])
-	if err != nil {
-		panic(err)
-	}
-
-	transferTraffic(db, portService, portHLT, logger == 1)
+	transferTraffic(db, serviceAddr, hltAddr, logger == "true")
 }
 
 func printLog(hasLog bool, msg error) {
-	if hasLog {
+	if !hasLog {
 		return
 	}
 	fmt.Println(msg)
 }
 
-func transferTraffic(db database.IKVDatabase, portService, portHLT int, hasLog bool) {
+func transferTraffic(db database.IKVDatabase, serviceAddr, hltAddr string, hasLog bool) {
 	hltClient := hlt_client.NewClient(
 		hlt_client.NewBuilder(),
 		hlt_client.NewRequester(
-			fmt.Sprintf("http://%s:%d", "localhost", portHLT),
+			fmt.Sprintf("http://%s", hltAddr),
 			&http.Client{Timeout: time.Minute},
 			getMessageSettings(),
 		),
@@ -92,7 +80,7 @@ func transferTraffic(db database.IKVDatabase, portService, portHLT int, hasLog b
 	for {
 		time.Sleep(time.Second)
 
-		countService, err := loadCountFromService(portService)
+		countService, err := loadCountFromService(serviceAddr)
 		if err != nil {
 			printLog(hasLog, err)
 			continue
@@ -110,7 +98,7 @@ func transferTraffic(db database.IKVDatabase, portService, portHLT int, hasLog b
 				continue
 			}
 
-			msg, err := loadMessageFromService(portService, i)
+			msg, err := loadMessageFromService(serviceAddr, i)
 			if err != nil {
 				printLog(hasLog, err)
 				continue
@@ -124,12 +112,12 @@ func transferTraffic(db database.IKVDatabase, portService, portHLT int, hasLog b
 	}
 }
 
-func loadMessageFromService(portService int, id uint64) (net_message.IMessage, error) {
+func loadMessageFromService(serviceAddr string, id uint64) (net_message.IMessage, error) {
 	// build request to service
 	req, err := http.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
-		fmt.Sprintf("%s:%d/load?data_id=%d", common.HostService, portService, id),
+		fmt.Sprintf("http://%s/load?data_id=%d", serviceAddr, id),
 		nil,
 	)
 	if err != nil {
@@ -165,12 +153,12 @@ func loadMessageFromService(portService int, id uint64) (net_message.IMessage, e
 	return msg, nil
 }
 
-func loadCountFromService(portService int) (uint64, error) {
+func loadCountFromService(serviceAddr string) (uint64, error) {
 	// build request to service
 	req, err := http.NewRequestWithContext(
 		context.Background(),
 		http.MethodGet,
-		fmt.Sprintf("%s:%d/size", common.HostService, portService),
+		fmt.Sprintf("http://%s/size", serviceAddr),
 		nil,
 	)
 	if err != nil {

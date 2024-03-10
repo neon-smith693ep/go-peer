@@ -3,8 +3,8 @@ BINPATH=../../../../../../bin
 .PHONY: default build run clean
 default: build run
 build:
-	$(GC) -o $(BINPATH)/common_send .
+	$(GC) -o $(BINPATH)/common_producer .
 run:
-	$(BINPATH)/common_send
+	$(BINPATH)/common_producer
 clean:
-	rm -f $(BINPATH)/common_send
+	rm -f $(BINPATH)/common_producer
