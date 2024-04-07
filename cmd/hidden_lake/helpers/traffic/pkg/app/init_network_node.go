@@ -3,19 +3,17 @@ package app
 import (
 	"time"
 
-	"github.com/number571/go-peer/cmd/hidden_lake/helpers/traffic/internal/config"
 	"github.com/number571/go-peer/cmd/hidden_lake/helpers/traffic/internal/database"
 	"github.com/number571/go-peer/cmd/hidden_lake/helpers/traffic/internal/handler"
 	"github.com/number571/go-peer/pkg/cache/lru"
-	"github.com/number571/go-peer/pkg/logger"
 	"github.com/number571/go-peer/pkg/network"
 	"github.com/number571/go-peer/pkg/network/conn"
 
 	hls_settings "github.com/number571/go-peer/cmd/hidden_lake/service/pkg/settings"
 )
 
-func initNode(pCfg config.IConfig, pDBWrapper database.IDBWrapper, pLogger logger.ILogger) network.INode {
-	cfgSettings := pCfg.GetSettings()
+func (p *sApp) initNetworkNode(pDatabase database.IDatabase) {
+	cfgSettings := p.fConfig.GetSettings()
 	queueDuration := time.Duration(cfgSettings.GetQueuePeriodMS()) * time.Millisecond
 
 	// queue_period_ms in HLT can be = 0 (as only-storage mode)
@@ -23,9 +21,9 @@ func initNode(pCfg config.IConfig, pDBWrapper database.IDBWrapper, pLogger logge
 		queueDuration = 1
 	}
 
-	return network.NewNode(
+	p.fNode = network.NewNode(
 		network.NewSettings(&network.SSettings{
-			FAddress:      pCfg.GetAddress().GetTCP(),
+			FAddress:      p.fConfig.GetAddress().GetTCP(),
 			FMaxConnects:  hls_settings.CNetworkMaxConns,
 			FReadTimeout:  queueDuration,
 			FWriteTimeout: queueDuration,
@@ -49,6 +47,6 @@ func initNode(pCfg config.IConfig, pDBWrapper database.IDBWrapper, pLogger logge
 		),
 	).HandleFunc(
 		hls_settings.CNetworkMask,
-		handler.HandleServiceTCP(pCfg, pDBWrapper, pLogger),
+		handler.HandleServiceTCP(p.fConfig, pDatabase, p.fAnonLogger),
 	)
 }

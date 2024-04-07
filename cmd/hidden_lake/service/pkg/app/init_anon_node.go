@@ -1,14 +1,14 @@
 package app
 
 import (
+	"path/filepath"
 	"time"
 
-	"github.com/number571/go-peer/cmd/hidden_lake/service/internal/config"
 	"github.com/number571/go-peer/cmd/hidden_lake/service/internal/handler"
 	"github.com/number571/go-peer/pkg/cache/lru"
 	"github.com/number571/go-peer/pkg/client/message"
 	"github.com/number571/go-peer/pkg/crypto/asymmetric"
-	"github.com/number571/go-peer/pkg/logger"
+	"github.com/number571/go-peer/pkg/database"
 	"github.com/number571/go-peer/pkg/network"
 	"github.com/number571/go-peer/pkg/network/anonymity"
 	"github.com/number571/go-peer/pkg/network/anonymity/queue"
@@ -18,14 +18,9 @@ import (
 	"github.com/number571/go-peer/pkg/client"
 )
 
-func initNode(
-	pCfgW config.IWrapper,
-	pPrivKey asymmetric.IPrivKey,
-	pLogger logger.ILogger,
-	pParallel uint64,
-) anonymity.INode {
+func (p *sApp) initAnonNode() error {
 	var (
-		cfg         = pCfgW.GetConfig()
+		cfg         = p.fCfgW.GetConfig()
 		cfgSettings = cfg.GetSettings()
 	)
 
@@ -36,7 +31,16 @@ func initNode(
 		fetchTimeout      = queueMaxDuration * hls_settings.CFetchTimeRatio
 	)
 
-	return anonymity.NewNode(
+	kvDatabase, err := database.NewKVDatabase(
+		database.NewSettings(&database.SSettings{
+			FPath: filepath.Join(p.fPathTo, hls_settings.CPathDB),
+		}),
+	)
+	if err != nil {
+		return err
+	}
+
+	p.fNode = anonymity.NewNode(
 		anonymity.NewSettings(&anonymity.SSettings{
 			FServiceName:  hls_settings.CServiceName,
 			FF2FDisabled:  cfgSettings.GetF2FDisabled(),
@@ -46,8 +50,8 @@ func initNode(
 		}),
 		// Insecure to use logging in real anonymity projects!
 		// Logging should only be used in overview or testing;
-		pLogger,
-		anonymity.NewDBWrapper(),
+		p.fAnonLogger,
+		kvDatabase,
 		network.NewNode(
 			network.NewSettings(&network.SSettings{
 				FAddress:      cfg.GetAddress().GetTCP(),
@@ -79,7 +83,7 @@ func initNode(
 				FWorkSizeBits:       cfgSettings.GetWorkSizeBits(),
 				FMainCapacity:       hls_settings.CQueueMainCapacity,
 				FVoidCapacity:       hls_settings.CQueueVoidCapacity,
-				FParallel:           pParallel,
+				FParallel:           p.fParallel,
 				FLimitVoidSizeBytes: cfgSettings.GetLimitVoidSizeBytes(),
 				FDuration:           queueDuration,
 				FRandDuration:       queueRandDuration,
@@ -90,9 +94,9 @@ func initNode(
 			client.NewClient(
 				message.NewSettings(&message.SSettings{
 					FMessageSizeBytes: cfgSettings.GetMessageSizeBytes(),
-					FKeySizeBits:      pPrivKey.GetSize(),
+					FKeySizeBits:      p.fPrivKey.GetSize(),
 				}),
-				pPrivKey,
+				p.fPrivKey,
 			),
 		),
 		func() asymmetric.IListPubKeys {
@@ -104,6 +108,8 @@ func initNode(
 		}(),
 	).HandleFunc(
 		hls_settings.CServiceMask,
-		handler.HandleServiceTCP(pCfgW, pLogger, fetchTimeout),
+		handler.HandleServiceTCP(p.fCfgW, p.fAnonLogger, fetchTimeout),
 	)
+
+	return nil
 }
