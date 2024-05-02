@@ -8,13 +8,13 @@ const (
 	cAllocBytes = 1024
 )
 
-func NewBytesJoiner(pBytesSlice [][]byte) []byte {
+func NewBytesJoiner32(pBytesSlice [][]byte) []byte {
 	p := make([]byte, 0, cAllocBytes)
 	for _, b := range pBytesSlice {
 		p = append(
 			p,
-			payload.NewPayload(
-				uint64(len(b)),
+			payload.NewPayload32(
+				uint32(len(b)),
 				b,
 			).ToBytes()...,
 		)
@@ -22,11 +22,11 @@ func NewBytesJoiner(pBytesSlice [][]byte) []byte {
 	return p
 }
 
-func LoadBytesJoiner(pJoinerBytes []byte) ([][]byte, error) {
+func LoadBytesJoiner32(pJoinerBytes []byte) ([][]byte, error) {
 	p := make([][]byte, 0, cAllocBytes)
 
 	for len(pJoinerBytes) != 0 {
-		pld := payload.LoadPayload(pJoinerBytes)
+		pld := payload.LoadPayload32(pJoinerBytes)
 		if pld == nil {
 			return nil, ErrLoadPayload
 		}
@@ -34,7 +34,7 @@ func LoadBytesJoiner(pJoinerBytes []byte) ([][]byte, error) {
 		pLen := pld.GetHead()
 		pBytes := pld.GetBody()
 
-		if pLen > uint64(len(pBytes)) {
+		if pLen > uint32(len(pBytes)) {
 			return nil, ErrInvalidLength
 		}
 

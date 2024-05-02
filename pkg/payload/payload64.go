@@ -7,36 +7,36 @@ import (
 )
 
 var (
-	_ IPayload = sPayload{}
+	_ IPayload64 = sPayload64{}
 )
 
-type sPayload []byte
+type sPayload64 []byte
 
-func NewPayload(pHead uint64, pData []byte) IPayload {
+func NewPayload64(pHead uint64, pData []byte) IPayload64 {
 	bHead := encoding.Uint64ToBytes(pHead)
-	return sPayload(bytes.Join([][]byte{
+	return sPayload64(bytes.Join([][]byte{
 		bHead[:],
 		pData,
 	}, []byte{}))
 }
 
-func LoadPayload(pPayloadBytes []byte) IPayload {
+func LoadPayload64(pPayloadBytes []byte) IPayload64 {
 	if len(pPayloadBytes) < encoding.CSizeUint64 {
 		return nil
 	}
-	return sPayload(pPayloadBytes)
+	return sPayload64(pPayloadBytes)
 }
 
-func (p sPayload) GetHead() uint64 {
+func (p sPayload64) GetHead() uint64 {
 	bHead := [encoding.CSizeUint64]byte{}
 	copy(bHead[:], p[:encoding.CSizeUint64])
 	return encoding.BytesToUint64(bHead)
 }
 
-func (p sPayload) GetBody() []byte {
+func (p sPayload64) GetBody() []byte {
 	return p[encoding.CSizeUint64:]
 }
 
-func (p sPayload) ToBytes() []byte {
+func (p sPayload64) ToBytes() []byte {
 	return p[:]
 }
