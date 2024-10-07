@@ -1,16 +1,14 @@
-package app
+package cache
 
 import (
-	"github.com/number571/go-peer/pkg/storage/cache/lru"
+	"github.com/number571/go-peer/pkg/storage/cache"
 )
 
-var (
-	_ lru.ILRUCache = &sVoidLRUCache{}
-)
+var _ cache.ILRUCache = &sVoidLRUCache{}
 
 type sVoidLRUCache struct{}
 
-func newVoidLRUCache() lru.ILRUCache { return &sVoidLRUCache{} }
+func newVoidLRUCache() cache.ILRUCache { return &sVoidLRUCache{} }
 
 func (p *sVoidLRUCache) GetIndex() uint64               { return 0 }
 func (p *sVoidLRUCache) GetKey(_ uint64) ([]byte, bool) { return nil, false }
