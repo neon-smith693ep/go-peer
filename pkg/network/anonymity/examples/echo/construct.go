@@ -7,7 +7,7 @@ import (
 
 	"github.com/number571/go-peer/pkg/client"
 	"github.com/number571/go-peer/pkg/client/message"
-	"github.com/number571/go-peer/pkg/crypto/asymmetric"
+	"github.com/number571/go-peer/pkg/crypto/quantum"
 	"github.com/number571/go-peer/pkg/logger"
 	"github.com/number571/go-peer/pkg/network"
 	"github.com/number571/go-peer/pkg/network/anonymity"
@@ -102,13 +102,16 @@ func newNode(serviceName, address string) anonymity.INode {
 			}),
 			client.NewClient(
 				message.NewSettings(&message.SSettings{
-					FKeySizeBits:      keySize,
 					FMessageSizeBytes: msgSize,
+					FEncKeySizeBytes:  quantum.CCiphertextSize,
 				}),
-				asymmetric.NewRSAPrivKey(keySize),
+				quantum.NewPrivKeyChain(
+					quantum.NewKEMPrivKey(),
+					quantum.NewSignerPrivKey(),
+				),
 			),
-			asymmetric.NewRSAPrivKey(keySize).GetPubKey(),
+			quantum.NewKEMPrivKey().GetPubKey(),
 		),
-		asymmetric.NewListPubKeys(),
+		quantum.NewListPubKeyChains(),
 	)
 }
